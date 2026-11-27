@@ -1,0 +1,13 @@
+{
+  "name": "death-tower-hundredth-floor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "死后第一百层 — complete single-session browser game",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "audit:content": "node scripts/content-audit.js",
+    "trace:run": "node scripts/run-trace.js",
+    "check:load": "node scripts/headless-load.js",
+    "verify": "node --test tests/*.test.js && node scripts/content-audit.js && node scripts/run-trace.js && node scripts/headless-load.js"
+  }
+}

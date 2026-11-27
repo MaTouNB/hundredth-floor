@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0d0d12" />
+  <meta name="description" content="死后第一百层：叙事 Roguelike。用记忆构筑战斗，遗忘会化为回声追索你。" />
+  <title>死后第一百层</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="noise" aria-hidden="true"></div>
+  <div class="app-shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">THE HUNDREDTH FLOOR · COMPLETE RUN</p>
+        <h1>死后第一百层</h1>
+        <p class="chapter-line">章节：<span id="chapterLabel">未开始</span></p>
+      </div>
+      <div class="top-actions">
+        <button id="memoryToggle" class="ghost-btn" type="button">记忆构筑</button>
+        <button id="restartBtn" class="ghost-btn danger" type="button">重新开始</button>
+      </div>
+    </header>
+
+    <section class="hud" aria-label="角色状态">
+      <div class="hud-item floor-hud">
+        <span>当前层数</span>
+        <strong><span id="floorValue">0</span> / <span id="floorMax">20</span></strong>
+        <div class="progress-track"><i id="floorProgress"></i></div>
+      </div>
+      <div class="hud-item">
+        <span>生命</span>
+        <strong id="hpValue">--</strong>
+        <div class="progress-track hp"><i id="hpProgress"></i></div>
+      </div>
+      <div class="hud-item">
+        <span>意志</span>
+        <strong id="resolveValue">--</strong>
+        <div class="progress-track resolve"><i id="resolveProgress"></i></div>
+      </div>
+      <div class="hud-item">
+        <span>身份完整度</span>
+        <strong id="identityValue">--</strong>
+        <div class="progress-track identity"><i id="identityProgress"></i></div>
+      </div>
+      <div class="hud-item compact">
+        <span>记忆碎片</span>
+        <strong id="fragmentValue">0</strong>
+      </div>
+      <div class="hud-item compact">
+        <span>回声债务</span>
+        <strong id="echoValue">0</strong>
+      </div>
+    </section>
+
+    <main class="game-grid">
+      <section class="scene-panel">
+        <div class="scene-art" id="sceneArt" aria-hidden="true">
+          <div class="tower-lines"></div>
+          <div class="floating-number" id="floatingFloor">00</div>
+        </div>
+        <div class="scene-copy">
+          <div class="scene-meta">
+            <span id="sceneTag" class="tag">等待唤醒</span>
+            <span id="enemyIntent" class="intent"></span>
+          </div>
+          <h2 id="sceneTitle">你还没有醒来</h2>
+          <p id="sceneText">塔在黑暗中等待一个名字。选择死亡残响后，你将攀登二十层：事件、战斗、遗忘与回声。删掉的记忆会回来。</p>
+          <div id="enemyPanel" class="enemy-panel hidden" aria-live="polite">
+            <div class="enemy-heading">
+              <div>
+                <small>记忆实体</small>
+                <h3 id="enemyName">--</h3>
+              </div>
+              <strong id="enemyHpText">--</strong>
+            </div>
+            <div class="enemy-bar"><i id="enemyHpBar"></i></div>
+            <p id="enemyTrait" class="enemy-trait"></p>
+          </div>
+          <div id="choiceArea" class="choice-area" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <aside class="side-panel">
+        <section class="status-card">
+          <div class="section-heading">
+            <h2>人格倾向</h2>
+            <span id="archetypeLabel">未定义</span>
+          </div>
+          <div class="axis-list">
+            <div class="axis-row"><span>接受</span><div class="axis"><i id="acceptAxis"></i></div><span>否认</span></div>
+            <div class="axis-row"><span>执着</span><div class="axis"><i id="attachAxis"></i></div><span>遗忘</span></div>
+            <div class="axis-row"><span>真实</span><div class="axis"><i id="truthAxis"></i></div><span>虚构</span></div>
+          </div>
+        </section>
+
+        <section class="status-card echo-debt-card" aria-label="回声债务">
+          <div class="section-heading">
+            <h2>回声债务</h2>
+            <span id="echoDebtCount">0 未解决</span>
+          </div>
+          <p class="echo-debt-hint">遗忘的记忆会在更高层回来。你可以战斗、承认、否认，或在条件允许时说出名字。</p>
+          <div id="echoDebtList" class="echo-debt-list"></div>
+        </section>
+
+        <section class="log-card">
+          <div class="section-heading">
+            <h2>塔内记录</h2>
+            <button id="clearLog" class="text-btn" type="button">清空</button>
+          </div>
+          <ol id="gameLog" class="game-log" aria-live="polite"></ol>
+        </section>
+      </aside>
+    </main>
+
+    <section id="combatBar" class="combat-bar hidden" aria-label="战斗操作">
+      <button id="attackBtn" class="action-btn primary" type="button">
+        <span>普通攻击</span><small>造成 5–9 伤害，获得 1 意志</small>
+      </button>
+      <button id="defendBtn" class="action-btn" type="button">
+        <span>稳住自我</span><small>本回合减伤 60%，获得 2 意志</small>
+      </button>
+      <div id="memorySkillButtons" class="memory-actions"></div>
+    </section>
+  </div>
+
+  <dialog id="startDialog" class="dialog" open>
+    <div class="dialog-inner wide">
+      <p class="eyebrow">选择你的死亡残响</p>
+      <h2>你记得自己为什么来到这里吗？</h2>
+      <p class="dialog-lead">
+        攀登二十层高塔。用记忆当技能；在遗忘仪式中舍弃过去以换取力量——被删掉的记忆会化为回声追上来。
+        你可以战斗、承认伤害、再次否认，或在足够完整时说出它的名字。
+        不同开局会改变属性、初始记忆与人格倾向。这个答案未必是真的。
+      </p>
+      <div id="archetypeChoices" class="archetype-grid"></div>
+      <div class="resume-row hidden" id="resumeRow">
+        <button id="resumeBtn" class="action-btn primary" type="button">继续上一次攀登</button>
+        <small>浏览器中检测到未完成的存档。</small>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="memoryDialog" class="dialog">
+    <div class="dialog-inner memory-dialog-inner">
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">MEMORY BUILD</p>
+          <h2>你用哪些过去定义自己？</h2>
+        </div>
+        <button id="memoryClose" class="icon-btn" type="button" aria-label="关闭">×</button>
+      </div>
+      <p class="dialog-lead">每段记忆既是技能，也是人格约束。遗忘后，它会在未来楼层成为回声怪物。</p>
+      <div id="memoryGrid" class="memory-grid"></div>
+      <div class="forgotten-block">
+        <h3>已遗忘记忆</h3>
+        <div id="forgottenList" class="forgotten-list"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="confirmDialog" class="dialog small-dialog">
+    <div class="dialog-inner">
+      <h2 id="confirmTitle">确认</h2>
+      <p id="confirmText" class="dialog-lead"></p>
+      <div class="dialog-actions">
+        <button id="confirmCancel" class="action-btn" type="button">取消</button>
+        <button id="confirmAccept" class="action-btn primary" type="button">确认</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="content.js"></script>
+  <script src="rules.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

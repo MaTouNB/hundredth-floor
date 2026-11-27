@@ -1,0 +1,1291 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0d0d12" />
+  <title>死后第一百层｜网页原型</title>
+  <style>
+:root {
+  color-scheme: dark;
+  --bg: #09090d;
+  --panel: rgba(21, 21, 29, 0.86);
+  --panel-strong: #171720;
+  --panel-soft: #111118;
+  --line: rgba(255, 255, 255, 0.1);
+  --line-strong: rgba(255, 255, 255, 0.18);
+  --text: #f1eee8;
+  --muted: #9b98a2;
+  --accent: #c7a769;
+  --accent-soft: rgba(199, 167, 105, 0.16);
+  --danger: #b65d68;
+  --danger-soft: rgba(182, 93, 104, 0.18);
+  --blue: #6f8ea3;
+  --green: #7a9c86;
+  --purple: #8b78a8;
+  --shadow: 0 28px 80px rgba(0, 0, 0, 0.48);
+}
+
+* { box-sizing: border-box; }
+
+html { min-height: 100%; background: var(--bg); }
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  color: var(--text);
+  background:
+    radial-gradient(circle at 12% 5%, rgba(85, 70, 100, 0.18), transparent 36%),
+    radial-gradient(circle at 85% 12%, rgba(116, 91, 58, 0.12), transparent 32%),
+    linear-gradient(180deg, #11111a 0%, #08080c 70%);
+  font-family: Inter, "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  overflow-x: hidden;
+}
+
+button { font: inherit; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.noise {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.16;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.72' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.24'/%3E%3C/svg%3E");
+  z-index: 20;
+  mix-blend-mode: soft-light;
+}
+
+.app-shell {
+  width: min(1500px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 28px 0 44px;
+  position: relative;
+  z-index: 1;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  margin-bottom: 18px;
+}
+
+h1, h2, h3, p { margin-top: 0; }
+h1 { margin-bottom: 0; font-family: "Noto Serif SC", serif; font-size: clamp(2rem, 4vw, 3.8rem); letter-spacing: 0.06em; font-weight: 600; }
+h2 { font-family: "Noto Serif SC", serif; font-weight: 600; }
+
+.eyebrow { margin-bottom: 8px; color: var(--accent); font-size: 0.72rem; letter-spacing: 0.2em; text-transform: uppercase; }
+.top-actions { display: flex; gap: 10px; }
+
+.ghost-btn, .text-btn, .icon-btn {
+  border: 0;
+  color: var(--text);
+  background: transparent;
+  cursor: pointer;
+}
+
+.ghost-btn {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 10px 16px;
+  background: rgba(255, 255, 255, 0.025);
+}
+.ghost-btn:hover { border-color: var(--line-strong); background: rgba(255, 255, 255, 0.055); }
+.ghost-btn.danger:hover { border-color: var(--danger); color: #ffd9de; }
+.text-btn { color: var(--muted); font-size: 0.82rem; }
+.icon-btn { font-size: 2rem; line-height: 1; }
+
+.hud {
+  display: grid;
+  grid-template-columns: 1.2fr repeat(3, 1fr) 0.65fr 0.65fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.hud-item {
+  min-width: 0;
+  padding: 14px 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(14, 14, 20, 0.76);
+  backdrop-filter: blur(14px);
+}
+
+.hud-item span { display: block; color: var(--muted); font-size: 0.74rem; margin-bottom: 6px; }
+.hud-item strong { display: block; font-size: 1rem; font-weight: 600; }
+.hud-item.compact strong { font-size: 1.5rem; color: var(--accent); }
+
+.progress-track, .enemy-bar {
+  height: 6px;
+  margin-top: 9px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.progress-track i, .enemy-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--accent); transition: width 280ms ease; }
+.progress-track.hp i { background: var(--danger); }
+.progress-track.resolve i { background: var(--blue); }
+.progress-track.identity i { background: var(--purple); }
+
+.game-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 12px;
+  min-height: 570px;
+}
+
+.scene-panel {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(240px, 0.78fr) minmax(320px, 1.22fr);
+  min-height: 570px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+.scene-art {
+  position: relative;
+  min-height: 100%;
+  overflow: hidden;
+  border-right: 1px solid var(--line);
+  background:
+    linear-gradient(180deg, rgba(0,0,0,0.02), rgba(0,0,0,0.64)),
+    radial-gradient(circle at 50% 18%, rgba(199,167,105,0.21), transparent 20%),
+    linear-gradient(150deg, #282333 0%, #14131c 48%, #09090d 100%);
+}
+.scene-art::before {
+  content: "";
+  position: absolute;
+  inset: 7% 16% -20%;
+  border: 1px solid rgba(255,255,255,0.12);
+  border-bottom: 0;
+  transform: perspective(500px) rotateX(4deg);
+  box-shadow: inset 0 0 80px rgba(0,0,0,0.55);
+}
+.scene-art::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 10%;
+  width: 1px;
+  height: 84%;
+  background: linear-gradient(transparent, rgba(199,167,105,0.7), transparent);
+  box-shadow: 0 0 28px rgba(199,167,105,0.45);
+}
+.tower-lines {
+  position: absolute;
+  inset: 0;
+  opacity: 0.3;
+  background: repeating-linear-gradient(90deg, transparent 0 44px, rgba(255,255,255,0.04) 45px 46px);
+  mask-image: linear-gradient(to bottom, transparent, black 28%, black 88%, transparent);
+}
+.floating-number {
+  position: absolute;
+  inset: auto 10% 7% auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: clamp(5rem, 11vw, 10rem);
+  font-weight: 700;
+  color: rgba(255,255,255,0.06);
+  letter-spacing: -0.08em;
+}
+.scene-art.combat { background: radial-gradient(circle at 50% 28%, rgba(182,93,104,0.24), transparent 26%), linear-gradient(150deg, #302128 0%, #171119 52%, #08080c 100%); }
+.scene-art.ritual { background: radial-gradient(circle at 50% 25%, rgba(139,120,168,0.28), transparent 28%), linear-gradient(150deg, #282039 0%, #121019 55%, #08080c 100%); }
+.scene-art.event { background: radial-gradient(circle at 50% 25%, rgba(111,142,163,0.23), transparent 28%), linear-gradient(150deg, #202c35 0%, #11161c 55%, #08080c 100%); }
+.scene-art.victory { background: radial-gradient(circle at 50% 25%, rgba(199,167,105,0.34), transparent 32%), linear-gradient(150deg, #3b3021 0%, #17140f 55%, #08080c 100%); }
+
+.scene-copy { padding: clamp(24px, 4vw, 54px); display: flex; flex-direction: column; justify-content: center; }
+.scene-meta { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-bottom: 20px; }
+.tag { display: inline-flex; width: fit-content; border: 1px solid rgba(199,167,105,0.38); border-radius: 999px; padding: 6px 10px; color: var(--accent); background: var(--accent-soft); font-size: 0.75rem; letter-spacing: 0.08em; }
+.intent { color: #e4b9bf; font-size: 0.8rem; }
+.scene-copy > h2 { margin-bottom: 16px; font-size: clamp(1.8rem, 3.5vw, 3.3rem); line-height: 1.2; }
+.scene-copy > p { color: #c1bdc6; line-height: 1.85; max-width: 720px; }
+
+.enemy-panel { margin: 22px 0; padding: 18px; border-left: 2px solid var(--danger); background: var(--danger-soft); }
+.enemy-heading { display: flex; justify-content: space-between; align-items: end; gap: 16px; }
+.enemy-heading small, .enemy-trait { color: var(--muted); }
+.enemy-heading h3 { margin: 4px 0 0; font-size: 1.2rem; }
+.enemy-bar { height: 8px; }
+.enemy-bar i { background: var(--danger); width: 100%; }
+.enemy-trait { margin: 12px 0 0; font-size: 0.88rem; line-height: 1.6; }
+
+.choice-area { display: grid; gap: 10px; margin-top: 22px; }
+.choice-btn, .reward-card, .memory-card, .archetype-card {
+  width: 100%;
+  color: var(--text);
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(255,255,255,0.025);
+}
+.choice-btn { padding: 15px 17px; cursor: pointer; }
+.choice-btn:hover { border-color: rgba(199,167,105,0.55); background: var(--accent-soft); }
+.choice-btn strong { display: block; margin-bottom: 5px; }
+.choice-btn small { color: var(--muted); line-height: 1.5; }
+
+.side-panel { display: grid; grid-template-rows: auto 1fr; gap: 12px; }
+.status-card, .log-card { border: 1px solid var(--line); border-radius: 20px; background: rgba(17,17,24,0.82); padding: 20px; }
+.section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.section-heading h2 { margin: 0; font-size: 1.1rem; }
+.section-heading span { color: var(--accent); font-size: 0.78rem; }
+.axis-list { display: grid; gap: 14px; }
+.axis-row { display: grid; grid-template-columns: 34px 1fr 34px; gap: 8px; align-items: center; color: var(--muted); font-size: 0.72rem; text-align: center; }
+.axis { position: relative; height: 6px; border-radius: 999px; background: linear-gradient(90deg, var(--green), rgba(255,255,255,0.08), var(--purple)); }
+.axis i { position: absolute; top: 50%; left: 50%; width: 12px; height: 12px; border-radius: 50%; background: var(--text); border: 2px solid #22222c; transform: translate(-50%, -50%); transition: left 220ms ease; }
+.log-card { min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.game-log { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; overflow: auto; scrollbar-width: thin; }
+.game-log li { padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.06); color: #b6b2bb; font-size: 0.8rem; line-height: 1.55; }
+.game-log li:first-child { color: var(--text); }
+.game-log time { color: var(--accent); margin-right: 7px; }
+
+.combat-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(160px, 0.7fr)) minmax(320px, 2fr);
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: rgba(17,17,24,0.92);
+}
+.action-btn {
+  min-height: 58px;
+  padding: 12px 15px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--text);
+  background: rgba(255,255,255,0.035);
+  cursor: pointer;
+  text-align: left;
+}
+.action-btn:hover:not(:disabled) { border-color: var(--line-strong); background: rgba(255,255,255,0.07); }
+.action-btn.primary { border-color: rgba(199,167,105,0.5); background: var(--accent-soft); }
+.action-btn span { display: block; font-weight: 600; }
+.action-btn small { display: block; margin-top: 4px; color: var(--muted); line-height: 1.35; }
+.action-btn:disabled { opacity: 0.36; cursor: not-allowed; }
+.memory-actions { display: grid; grid-template-columns: repeat(2, minmax(150px, 1fr)); gap: 8px; }
+.memory-skill { min-height: 58px; }
+.memory-skill .cost { float: right; color: var(--accent); font-size: 0.72rem; }
+
+.hidden { display: none !important; }
+
+.dialog {
+  width: min(980px, calc(100% - 30px));
+  max-height: calc(100vh - 30px);
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 24px;
+  color: var(--text);
+  background: rgba(14,14,20,0.97);
+  box-shadow: 0 34px 100px rgba(0,0,0,0.7);
+}
+.dialog::backdrop { background: rgba(4,4,8,0.78); backdrop-filter: blur(8px); }
+.dialog-inner { padding: clamp(24px, 5vw, 48px); }
+.dialog-inner.wide { padding: clamp(30px, 5vw, 58px); }
+.dialog-heading { display: flex; justify-content: space-between; align-items: start; gap: 20px; }
+.dialog-lead { color: var(--muted); line-height: 1.75; }
+.small-dialog { width: min(520px, calc(100% - 30px)); }
+.dialog-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 24px; }
+
+.archetype-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 28px; }
+.archetype-card { padding: 22px; cursor: pointer; }
+.archetype-card:hover { border-color: rgba(199,167,105,0.55); transform: translateY(-2px); }
+.archetype-card .sigil { display: grid; place-items: center; width: 42px; height: 42px; margin-bottom: 18px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-family: serif; font-size: 1.3rem; }
+.archetype-card h3 { margin-bottom: 9px; }
+.archetype-card p { min-height: 72px; color: var(--muted); line-height: 1.55; font-size: 0.86rem; }
+.archetype-card ul { margin: 16px 0 0; padding-left: 18px; color: #c8c3cb; font-size: 0.8rem; line-height: 1.7; }
+.resume-row { margin-top: 22px; display: flex; align-items: center; gap: 16px; }
+.resume-row small { color: var(--muted); }
+
+.memory-dialog-inner { max-height: calc(100vh - 40px); overflow: auto; }
+.memory-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 24px; }
+.memory-card { position: relative; padding: 18px; overflow: hidden; }
+.memory-card::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--accent); }
+.memory-card[data-type="创伤"]::after { background: var(--danger); }
+.memory-card[data-type="日常"]::after { background: var(--green); }
+.memory-card[data-type="虚假"]::after { background: var(--purple); }
+.memory-card[data-type="亲密"]::after { background: var(--blue); }
+.memory-card header { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
+.memory-card h3 { margin-bottom: 5px; }
+.memory-card .type { color: var(--accent); font-size: 0.72rem; }
+.memory-card p { color: var(--muted); font-size: 0.82rem; line-height: 1.55; }
+.memory-card .skill-line { margin: 14px 0 0; color: var(--text); }
+.memory-card .memory-footer { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; color: var(--muted); font-size: 0.73rem; }
+.forgotten-block { margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--line); }
+.forgotten-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.forgotten-chip { padding: 8px 10px; border: 1px solid rgba(182,93,104,0.35); border-radius: 999px; color: #e2b7bd; background: var(--danger-soft); font-size: 0.75rem; }
+.empty-state { color: var(--muted); font-size: 0.85rem; }
+
+.reward-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.reward-card { padding: 16px; cursor: pointer; }
+.reward-card:hover { border-color: rgba(199,167,105,0.55); }
+.reward-card strong { display: block; margin-bottom: 5px; }
+.reward-card small { color: var(--muted); line-height: 1.45; }
+
+@media (max-width: 1050px) {
+  .hud { grid-template-columns: repeat(3, 1fr); }
+  .game-grid { grid-template-columns: 1fr; }
+  .side-panel { grid-template-columns: 1fr 1fr; grid-template-rows: auto; }
+  .log-card { max-height: 300px; }
+}
+
+@media (max-width: 760px) {
+  .app-shell { width: min(100% - 20px, 1500px); padding-top: 18px; }
+  .topbar { align-items: start; }
+  .top-actions { flex-direction: column; }
+  .hud { grid-template-columns: repeat(2, 1fr); }
+  .scene-panel { grid-template-columns: 1fr; }
+  .scene-art { min-height: 180px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .scene-copy { padding: 24px; }
+  .side-panel { grid-template-columns: 1fr; }
+  .combat-bar { grid-template-columns: 1fr 1fr; }
+  .memory-actions { grid-column: 1 / -1; }
+  .archetype-grid, .memory-grid, .reward-grid { grid-template-columns: 1fr; }
+  .archetype-card p { min-height: 0; }
+}
+
+@media (max-width: 480px) {
+  .hud { grid-template-columns: 1fr 1fr; }
+  .floor-hud { grid-column: 1 / -1; }
+  .combat-bar { grid-template-columns: 1fr; }
+  .memory-actions { grid-column: auto; grid-template-columns: 1fr; }
+  .dialog-actions { grid-template-columns: 1fr; }
+  .resume-row { align-items: stretch; flex-direction: column; }
+}
+
+</style>
+</head>
+<body>
+  <div class="noise" aria-hidden="true"></div>
+  <div class="app-shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">THE HUNDREDTH FLOOR · VERTICAL SLICE</p>
+        <h1>死后第一百层</h1>
+      </div>
+      <div class="top-actions">
+        <button id="memoryToggle" class="ghost-btn" type="button">记忆构筑</button>
+        <button id="restartBtn" class="ghost-btn danger" type="button">重新开始</button>
+      </div>
+    </header>
+
+    <section class="hud" aria-label="角色状态">
+      <div class="hud-item floor-hud">
+        <span>当前层数</span>
+        <strong><span id="floorValue">0</span> / 10</strong>
+        <div class="progress-track"><i id="floorProgress"></i></div>
+      </div>
+      <div class="hud-item">
+        <span>生命</span>
+        <strong id="hpValue">--</strong>
+        <div class="progress-track hp"><i id="hpProgress"></i></div>
+      </div>
+      <div class="hud-item">
+        <span>意志</span>
+        <strong id="resolveValue">--</strong>
+        <div class="progress-track resolve"><i id="resolveProgress"></i></div>
+      </div>
+      <div class="hud-item">
+        <span>身份完整度</span>
+        <strong id="identityValue">--</strong>
+        <div class="progress-track identity"><i id="identityProgress"></i></div>
+      </div>
+      <div class="hud-item compact">
+        <span>记忆碎片</span>
+        <strong id="fragmentValue">0</strong>
+      </div>
+      <div class="hud-item compact">
+        <span>回声债务</span>
+        <strong id="echoValue">0</strong>
+      </div>
+    </section>
+
+    <main class="game-grid">
+      <section class="scene-panel">
+        <div class="scene-art" id="sceneArt" aria-hidden="true">
+          <div class="tower-lines"></div>
+          <div class="floating-number" id="floatingFloor">00</div>
+        </div>
+        <div class="scene-copy">
+          <div class="scene-meta">
+            <span id="sceneTag" class="tag">等待唤醒</span>
+            <span id="enemyIntent" class="intent"></span>
+          </div>
+          <h2 id="sceneTitle">你还没有醒来</h2>
+          <p id="sceneText">塔在黑暗中等待一个名字。</p>
+          <div id="enemyPanel" class="enemy-panel hidden" aria-live="polite">
+            <div class="enemy-heading">
+              <div>
+                <small>记忆实体</small>
+                <h3 id="enemyName">--</h3>
+              </div>
+              <strong id="enemyHpText">--</strong>
+            </div>
+            <div class="enemy-bar"><i id="enemyHpBar"></i></div>
+            <p id="enemyTrait" class="enemy-trait"></p>
+          </div>
+          <div id="choiceArea" class="choice-area" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <aside class="side-panel">
+        <section class="status-card">
+          <div class="section-heading">
+            <h2>人格倾向</h2>
+            <span id="archetypeLabel">未定义</span>
+          </div>
+          <div class="axis-list">
+            <div class="axis-row"><span>接受</span><div class="axis"><i id="acceptAxis"></i></div><span>否认</span></div>
+            <div class="axis-row"><span>执着</span><div class="axis"><i id="attachAxis"></i></div><span>遗忘</span></div>
+            <div class="axis-row"><span>真实</span><div class="axis"><i id="truthAxis"></i></div><span>虚构</span></div>
+          </div>
+        </section>
+
+        <section class="log-card">
+          <div class="section-heading">
+            <h2>塔内记录</h2>
+            <button id="clearLog" class="text-btn" type="button">清空</button>
+          </div>
+          <ol id="gameLog" class="game-log" aria-live="polite"></ol>
+        </section>
+      </aside>
+    </main>
+
+    <section id="combatBar" class="combat-bar hidden" aria-label="战斗操作">
+      <button id="attackBtn" class="action-btn primary" type="button">
+        <span>普通攻击</span><small>造成 5–9 伤害，获得 1 意志</small>
+      </button>
+      <button id="defendBtn" class="action-btn" type="button">
+        <span>稳住自我</span><small>本回合减伤 60%，获得 2 意志</small>
+      </button>
+      <div id="memorySkillButtons" class="memory-actions"></div>
+    </section>
+  </div>
+
+  <dialog id="startDialog" class="dialog" open>
+    <div class="dialog-inner wide">
+      <p class="eyebrow">选择你的死亡残响</p>
+      <h2>你记得自己为什么来到这里吗？</h2>
+      <p class="dialog-lead">不同答案会改变初始属性、记忆牌与人格倾向。这个答案未必是真的。</p>
+      <div id="archetypeChoices" class="archetype-grid"></div>
+      <div class="resume-row hidden" id="resumeRow">
+        <button id="resumeBtn" class="action-btn primary" type="button">继续上一次攀登</button>
+        <small>浏览器中检测到未完成的存档。</small>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="memoryDialog" class="dialog">
+    <div class="dialog-inner memory-dialog-inner">
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">MEMORY BUILD</p>
+          <h2>你用哪些过去定义自己？</h2>
+        </div>
+        <button id="memoryClose" class="icon-btn" type="button" aria-label="关闭">×</button>
+      </div>
+      <p class="dialog-lead">每段记忆既是技能，也是人格约束。遗忘后，它会在未来楼层成为回声怪物。</p>
+      <div id="memoryGrid" class="memory-grid"></div>
+      <div class="forgotten-block">
+        <h3>已遗忘记忆</h3>
+        <div id="forgottenList" class="forgotten-list"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="confirmDialog" class="dialog small-dialog">
+    <div class="dialog-inner">
+      <h2 id="confirmTitle">确认</h2>
+      <p id="confirmText" class="dialog-lead"></p>
+      <div class="dialog-actions">
+        <button id="confirmCancel" class="action-btn" type="button">取消</button>
+        <button id="confirmAccept" class="action-btn primary" type="button">确认</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+(() => {
+  "use strict";
+
+  const SAVE_KEY = "death-tower-prototype-v1";
+  const maxFloor = 10;
+
+  const memories = {
+    father_bicycle: {
+      id: "father_bicycle", title: "父亲松开的手", type: "亲密", cost: 2,
+      description: "你学骑自行车时，他说会一直扶着。回头时，他已经站在很远的地方。",
+      skill: "独自前行", skillText: "造成 8 伤害，并获得 4 点护盾。",
+      echo: "没有松手的父亲", echoTrait: "他会替你承受一切，也拒绝让你继续向上。"
+    },
+    sister_umbrella: {
+      id: "sister_umbrella", title: "妹妹的红伞", type: "创伤", cost: 2,
+      description: "暴雨吞没街道时，你抓住了伞，却没有抓住她。",
+      skill: "雨中回身", skillText: "恢复 7 生命；生命低于一半时额外造成 5 伤害。",
+      echo: "寻找哥哥的女孩", echoTrait: "她从未责怪你。正因如此，她无法被轻易击退。"
+    },
+    convenience_light: {
+      id: "convenience_light", title: "凌晨便利店的灯", type: "日常", cost: 1,
+      description: "那盏灯从不询问你为什么失眠，只在你推门时发出一声欢迎。",
+      skill: "普通的一分钟", skillText: "恢复 4 生命与 4 身份完整度。",
+      echo: "永不打烊的店员", echoTrait: "它用重复的日常拖住时间，让人忘记继续前进。"
+    },
+    graduation_applause: {
+      id: "graduation_applause", title: "毕业礼堂的掌声", type: "荣耀", cost: 3,
+      description: "你记得所有人为你鼓掌，却想不起台下最希望被你看见的人。",
+      skill: "成为焦点", skillText: "造成 14 伤害，但失去 3 身份完整度。",
+      echo: "空席上的观众", echoTrait: "掌声越响，它越确信你从未真正成功。"
+    },
+    hospital_door: {
+      id: "hospital_door", title: "没有推开的病房门", type: "创伤", cost: 2,
+      description: "门把手很冷。你在门外站了十一分钟，然后转身离开。",
+      skill: "迟到的探望", skillText: "造成 6 伤害，使敌人下一次攻击降低 5 点。",
+      echo: "门后的呼吸", echoTrait: "每一次攻击都像敲门，而门从不打开。"
+    },
+    rain_promise: {
+      id: "rain_promise", title: "雨站台上的承诺", type: "亲密", cost: 2,
+      description: "你说无论发生什么都会回来。后来，你把这句话解释成了告别。",
+      skill: "仍然回来", skillText: "造成 9 伤害，并吸取其中 4 点生命。",
+      echo: "等到末班车的人", echoTrait: "它不会追赶你，只会让离开变得越来越困难。"
+    },
+    medal_box: {
+      id: "medal_box", title: "抽屉里的旧奖牌", type: "荣耀", cost: 2,
+      description: "奖牌背面刻着日期。你已经记不起那天为何值得庆祝。",
+      skill: "借来的胜利", skillText: "本次造成 5 伤害；接下来两次普通攻击各 +3 伤害。",
+      echo: "冠军的空壳", echoTrait: "它把每一次失败都计算为不可饶恕。"
+    },
+    nonexistent_sister: {
+      id: "nonexistent_sister", title: "我从来没有妹妹", type: "虚假", cost: 4,
+      description: "只要否认得足够彻底，雨夜里就没有任何人需要被拯救。",
+      skill: "删除事实", skillText: "造成 20 伤害，但失去 8 身份完整度。",
+      echo: "未发生之物", echoTrait: "它不是某个人，而是被否认后仍然存在的可能性。"
+    },
+    mother_sheets: {
+      id: "mother_sheets", title: "晒过太阳的床单", type: "日常", cost: 1,
+      description: "你记得阳光、肥皂和棉布的气味，却看不清晾床单的人。",
+      skill: "熟悉的气味", skillText: "恢复 3 生命；清除敌人的削弱效果。",
+      echo: "无人的晾衣台", echoTrait: "风吹起床单，像有人始终站在后面。"
+    },
+    rescue_rope: {
+      id: "rescue_rope", title: "断裂的救援绳", type: "创伤", cost: 3,
+      description: "你记得自己拉住过那个人，也记得绳索最终从掌心滑走。",
+      skill: "再拉一次", skillText: "造成 11 伤害；若敌人生命低于 40%，再造成 5 伤害。",
+      echo: "坠落者的重量", echoTrait: "它不是敌人，而是一股永远拉不回来的重量。"
+    },
+    recorder_voice: {
+      id: "recorder_voice", title: "录音笔里的最后一句", type: "日常", cost: 1,
+      description: "杂音之后，有人说：如果你听到这里，说明我已经忘了。",
+      skill: "重复播放", skillText: "获得 3 意志，并使下一次记忆技能消耗 -1。",
+      echo: "循环播放的声音", echoTrait: "它把同一句话说到意义完全磨损。"
+    }
+  };
+
+  const archetypes = {
+    rescuer: {
+      name: "负重者", sigil: "绳", tagline: "你相信自己死于一次失败的救援。",
+      detail: ["生命 44", "偏向执着与接受", "初始记忆：救援绳、红伞、便利店"],
+      hp: 44, identity: 72, axes: { accept: -18, attach: -30, truth: -8 },
+      starter: ["rescue_rope", "sister_umbrella", "convenience_light"]
+    },
+    runaway: {
+      name: "逃亡者", sigil: "门", tagline: "你相信自己死在离开某个人之后。",
+      detail: ["生命 38", "偏向否认与遗忘", "初始记忆：病房门、雨站台、虚假妹妹"],
+      hp: 38, identity: 64, axes: { accept: 28, attach: 25, truth: 38 },
+      starter: ["hospital_door", "rain_promise", "nonexistent_sister"]
+    },
+    witness: {
+      name: "记录者", sigil: "声", tagline: "你相信死亡前唯一重要的事，是留下证词。",
+      detail: ["生命 40", "偏向真实与克制", "初始记忆：录音笔、旧奖牌、床单"],
+      hp: 40, identity: 78, axes: { accept: -4, attach: 3, truth: -32 },
+      starter: ["recorder_voice", "medal_box", "mother_sheets"]
+    }
+  };
+
+  const eventPool = [
+    {
+      id: "father_event", title: "没有学生的教室", text: "黑板上写着你的名字。讲台后的男人说，他参加过你的毕业典礼；你记得那个座位一直是空的。",
+      choices: [
+        { label: "相信自己的版本", sub: "身份 +4，偏向执着；可能获得《毕业礼堂的掌声》。", effect: { identity: 4, axes: { attach: -8 }, memory: "graduation_applause" } },
+        { label: "允许两种记忆同时存在", sub: "生命 +5，偏向接受。", effect: { hp: 5, axes: { accept: -10 } } },
+        { label: "把黑板擦干净", sub: "碎片 +2，身份 -4，偏向遗忘。", effect: { fragments: 2, identity: -4, axes: { attach: 10 } } }
+      ]
+    },
+    {
+      id: "hospital_event", title: "重复十一分钟的走廊", text: "秒针每走完一圈，病房门就回到未被推开的状态。门后有人叫你的名字，但声音每次都不一样。",
+      choices: [
+        { label: "推门进去", sub: "失去 5 生命，身份 +7，偏向接受；可能获得《病房门》。", effect: { hp: -5, identity: 7, axes: { accept: -12 }, memory: "hospital_door" } },
+        { label: "记录每一种声音", sub: "意志充满，碎片 +1，偏向真实。", effect: { resolve: 6, fragments: 1, axes: { truth: -10 } } },
+        { label: "否认门后有人", sub: "身份 -5，偏向虚构；获得强力虚假记忆的机会。", effect: { identity: -5, axes: { truth: 14 }, memory: "nonexistent_sister" } }
+      ]
+    },
+    {
+      id: "store_event", title: "凌晨三点零七分", text: "便利店里没有商品，只有写着不同年份的收银小票。店员问：你想购买哪一天的普通生活？",
+      choices: [
+        { label: "买一个没有发生任何事的星期二", sub: "生命 +8，获得日常记忆。", effect: { hp: 8, memory: "convenience_light" } },
+        { label: "买自己死亡前一天", sub: "身份 +8，但偏向执着。", effect: { identity: 8, axes: { attach: -12 } } },
+        { label: "不购买，只向店员道谢", sub: "碎片 +2，偏向接受。", effect: { fragments: 2, axes: { accept: -8 } } }
+      ]
+    },
+    {
+      id: "platform_event", title: "永远不开来的末班车", text: "站台广播不断念出你曾经答应过要回来的人。每一个名字都比上一个更陌生。",
+      choices: [
+        { label: "留在站台等一个名字变熟悉", sub: "身份 +5，生命 -3，获得《雨站台上的承诺》。", effect: { identity: 5, hp: -3, memory: "rain_promise", axes: { attach: -7 } } },
+        { label: "搭上没有目的地的列车", sub: "直接获得碎片 +3，偏向遗忘。", effect: { fragments: 3, axes: { attach: 12 } } },
+        { label: "撕掉时刻表", sub: "偏向否认与虚构，下一场战斗意志 +2。", effect: { axes: { accept: 8, truth: 10 }, resolve: 2 } }
+      ]
+    }
+  ];
+
+  const normalEnemies = [
+    { name: "怀旧寄生体", hp: 24, min: 4, max: 7, trait: "每次攻击后，它会把你的伤口描述成一段温暖回忆。", tag: "情绪寄生" },
+    { name: "无面同学", hp: 28, min: 5, max: 8, trait: "它认识你的绰号，却没有任何一张脸。", tag: "被遗忘者" },
+    { name: "解释兽：因为我太弱", hp: 31, min: 5, max: 9, trait: "生命低于一半后，攻击力上升。", tag: "自我解释" },
+    { name: "空白人", hp: 26, min: 4, max: 7, trait: "它与你外形相同。每三回合会窃取 2 点身份完整度。", tag: "人格缺失" }
+  ];
+
+  let state = createBlankState();
+  let pendingConfirm = null;
+
+  const $ = (id) => document.getElementById(id);
+  const ui = {
+    floorValue: $("floorValue"), floorProgress: $("floorProgress"), hpValue: $("hpValue"), hpProgress: $("hpProgress"),
+    resolveValue: $("resolveValue"), resolveProgress: $("resolveProgress"), identityValue: $("identityValue"), identityProgress: $("identityProgress"),
+    fragmentValue: $("fragmentValue"), echoValue: $("echoValue"), sceneArt: $("sceneArt"), floatingFloor: $("floatingFloor"),
+    sceneTag: $("sceneTag"), sceneTitle: $("sceneTitle"), sceneText: $("sceneText"), choiceArea: $("choiceArea"),
+    enemyPanel: $("enemyPanel"), enemyName: $("enemyName"), enemyHpText: $("enemyHpText"), enemyHpBar: $("enemyHpBar"), enemyTrait: $("enemyTrait"), enemyIntent: $("enemyIntent"),
+    combatBar: $("combatBar"), memorySkillButtons: $("memorySkillButtons"), gameLog: $("gameLog"), archetypeLabel: $("archetypeLabel"),
+    acceptAxis: $("acceptAxis"), attachAxis: $("attachAxis"), truthAxis: $("truthAxis"), memoryGrid: $("memoryGrid"), forgottenList: $("forgottenList"),
+    startDialog: $("startDialog"), resumeRow: $("resumeRow"), confirmDialog: $("confirmDialog"), confirmTitle: $("confirmTitle"), confirmText: $("confirmText")
+  };
+
+  function createBlankState() {
+    return {
+      version: 1,
+      started: false,
+      archetype: null,
+      floor: 0,
+      hp: 0,
+      maxHp: 0,
+      resolve: 0,
+      maxResolve: 6,
+      identity: 0,
+      fragments: 0,
+      axes: { accept: 0, attach: 0, truth: 0 },
+      memoryIds: [],
+      forgottenIds: [],
+      echoQueue: [],
+      enemy: null,
+      mode: "start",
+      currentEventId: null,
+      guard: 0,
+      attackBuffCharges: 0,
+      nextMemoryDiscount: 0,
+      enemyWeaken: 0,
+      turn: 0,
+      log: [],
+      visitedEvents: [],
+      floorCleared: false
+    };
+  }
+
+  function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
+  function rand(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+  function choose(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+  function memoryOf(id) { return memories[id]; }
+
+  function init() {
+    renderArchetypes();
+    bindEvents();
+    const saved = loadSave();
+    ui.resumeRow.classList.toggle("hidden", !saved || !saved.started || ["victory", "gameover"].includes(saved.mode));
+    render();
+  }
+
+  function renderArchetypes() {
+    const container = $("archetypeChoices");
+    container.innerHTML = "";
+    Object.entries(archetypes).forEach(([id, item]) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "archetype-card";
+      button.innerHTML = `<span class="sigil">${item.sigil}</span><h3>${item.name}</h3><p>${item.tagline}</p><ul>${item.detail.map((x) => `<li>${x}</li>`).join("")}</ul>`;
+      button.addEventListener("click", () => startGame(id));
+      container.appendChild(button);
+    });
+  }
+
+  function bindEvents() {
+    $("attackBtn").addEventListener("click", basicAttack);
+    $("defendBtn").addEventListener("click", defend);
+    $("memoryToggle").addEventListener("click", openMemories);
+    $("memoryClose").addEventListener("click", () => $("memoryDialog").close());
+    $("restartBtn").addEventListener("click", () => askConfirm("重新开始？", "当前攀登记录会被清除。", resetGame));
+    $("clearLog").addEventListener("click", () => { state.log = []; renderLog(); save(); });
+    $("resumeBtn").addEventListener("click", resumeGame);
+    $("confirmCancel").addEventListener("click", () => { pendingConfirm = null; ui.confirmDialog.close(); });
+    $("confirmAccept").addEventListener("click", () => {
+      const callback = pendingConfirm;
+      pendingConfirm = null;
+      ui.confirmDialog.close();
+      if (callback) callback();
+    });
+  }
+
+  function askConfirm(title, text, callback) {
+    ui.confirmTitle.textContent = title;
+    ui.confirmText.textContent = text;
+    pendingConfirm = callback;
+    ui.confirmDialog.showModal();
+  }
+
+  function startGame(archetypeId) {
+    const archetype = archetypes[archetypeId];
+    state = createBlankState();
+    state.started = true;
+    state.archetype = archetypeId;
+    state.maxHp = archetype.hp;
+    state.hp = archetype.hp;
+    state.identity = archetype.identity;
+    state.axes = { ...archetype.axes };
+    state.memoryIds = [...archetype.starter];
+    state.mode = "transition";
+    ui.startDialog.close();
+    addLog(`你以“${archetype.name}”的解释醒来。塔没有确认这是否属实。`);
+    nextFloor();
+  }
+
+  function resumeGame() {
+    const saved = loadSave();
+    if (!saved) return;
+    state = saved;
+    ui.startDialog.close();
+    addLog("你从一次中断的遗忘中醒来。");
+    render();
+  }
+
+  function resetGame() {
+    localStorage.removeItem(SAVE_KEY);
+    state = createBlankState();
+    ui.startDialog.showModal();
+    ui.resumeRow.classList.add("hidden");
+    render();
+  }
+
+  function nextFloor() {
+    if (state.floor >= maxFloor) return finishGame();
+    state.floor += 1;
+    state.floorCleared = false;
+    state.guard = 0;
+    state.enemy = null;
+    state.turn = 0;
+
+    if ([3, 6, 9].includes(state.floor)) {
+      beginForgetRitual();
+    } else if (state.floor === 10) {
+      beginBoss();
+    } else if ([2, 4, 7].includes(state.floor)) {
+      beginCombat();
+    } else {
+      beginEvent();
+    }
+    save();
+    render();
+  }
+
+  function setScene(mode, tag, title, text) {
+    state.mode = mode;
+    ui.sceneArt.className = `scene-art ${mode}`;
+    ui.sceneTag.textContent = tag;
+    ui.sceneTitle.textContent = title;
+    ui.sceneText.textContent = text;
+    ui.choiceArea.innerHTML = "";
+    ui.enemyIntent.textContent = "";
+  }
+
+  function beginEvent() {
+    let available = eventPool.filter((event) => !state.visitedEvents.includes(event.id));
+    if (!available.length) available = eventPool;
+    const event = choose(available);
+    state.currentEventId = event.id;
+    state.visitedEvents.push(event.id);
+    setScene("event", "记忆场景", event.title, event.text);
+    event.choices.forEach((choice) => addChoice(choice.label, choice.sub, () => resolveEventChoice(choice)));
+    addLog(`第 ${state.floor} 层展开为：${event.title}。`);
+  }
+
+  function resolveEventChoice(choice) {
+    applyEffect(choice.effect);
+    addLog(`你选择“${choice.label}”。`);
+    checkDeath();
+    if (state.mode === "gameover") return;
+    setScene("transition", "楼层已确认", "这段记忆暂时接受了你的解释", "塔没有判断你是否诚实，只记录了你愿意承担的版本。");
+    addChoice("继续向上", "进入下一层。", nextFloor);
+    save(); render();
+  }
+
+  function applyEffect(effect) {
+    if (effect.hp) state.hp = clamp(state.hp + effect.hp, 1, state.maxHp);
+    if (effect.identity) state.identity = clamp(state.identity + effect.identity, 0, 100);
+    if (effect.fragments) state.fragments += effect.fragments;
+    if (effect.resolve !== undefined) state.resolve = clamp(effect.resolve > state.maxResolve ? state.maxResolve : state.resolve + effect.resolve, 0, state.maxResolve);
+    if (effect.axes) Object.entries(effect.axes).forEach(([key, value]) => state.axes[key] = clamp(state.axes[key] + value, -50, 50));
+    if (effect.memory) gainMemory(effect.memory, false);
+  }
+
+  function gainMemory(memoryId, announce = true) {
+    if (!memories[memoryId] || state.memoryIds.includes(memoryId) || state.forgottenIds.includes(memoryId)) {
+      state.fragments += 1;
+      if (announce) addLog("重复的记忆碎裂成 1 枚记忆碎片。");
+      return;
+    }
+    state.memoryIds.push(memoryId);
+    if (announce) addLog(`获得记忆《${memoryOf(memoryId).title}》。`);
+  }
+
+  function beginCombat(forcedEnemy = null) {
+    let enemy;
+    if (forcedEnemy) {
+      enemy = forcedEnemy;
+    } else if (state.echoQueue.length && Math.random() < 0.72) {
+      const memoryId = state.echoQueue.shift();
+      enemy = createEchoEnemy(memoryId);
+    } else {
+      const base = choose(normalEnemies);
+      const scale = Math.floor(state.floor * 1.8);
+      enemy = { ...base, hp: base.hp + scale, maxHp: base.hp + scale, min: base.min + Math.floor(state.floor / 4), max: base.max + Math.floor(state.floor / 3), echoMemoryId: null, boss: false, weakened: 0 };
+    }
+    state.enemy = enemy;
+    state.turn = 1;
+    state.guard = 0;
+    setScene("combat", enemy.echoMemoryId ? "回声追索" : enemy.tag, enemy.echoMemoryId ? `你遗忘过：${memoryOf(enemy.echoMemoryId).title}` : "楼梯被某段过去封锁", enemy.echoMemoryId ? `被你舍弃的记忆以“${enemy.name}”的形态回来了。它拥有你不再承认的那部分人生。` : `“${enemy.name}”从墙面剥落。只有让它失去解释你的能力，楼梯才会继续出现。`);
+    addLog(`遭遇 ${enemy.name}。`);
+  }
+
+  function createEchoEnemy(memoryId) {
+    const memory = memoryOf(memoryId);
+    const hp = 25 + state.floor * 3;
+    return {
+      name: memory.echo,
+      hp, maxHp: hp,
+      min: 6 + Math.floor(state.floor / 4),
+      max: 9 + Math.floor(state.floor / 3),
+      trait: memory.echoTrait,
+      tag: "回声怪物",
+      echoMemoryId: memoryId,
+      boss: false,
+      weakened: 0
+    };
+  }
+
+  function beginBoss() {
+    const hp = 48 + state.forgottenIds.length * 10;
+    state.enemy = {
+      name: "由被遗忘之物组成的你",
+      hp, maxHp: hp,
+      min: 8, max: 13,
+      trait: state.forgottenIds.length ? `它使用 ${state.forgottenIds.length} 段被你抛弃的记忆拼成了一张比你更完整的脸。` : "它没有被遗忘的素材，只能使用你的恐惧塑形。",
+      tag: "第十层守门人",
+      echoMemoryId: null,
+      boss: true,
+      weakened: 0,
+      phase2: false
+    };
+    state.turn = 1;
+    setScene("combat", "第十层 · 出生室前", "完整人格正在等你", "它不是过去的你，也不是假的你。它只是把你不愿携带的部分全部保留了下来。");
+    addLog("第十层守门人出现。它声称自己比你更有资格继续存在。");
+  }
+
+  function basicAttack() {
+    if (state.mode !== "combat" || !state.enemy) return;
+    let damage = rand(5, 9);
+    if (state.attackBuffCharges > 0) {
+      damage += 3;
+      state.attackBuffCharges -= 1;
+    }
+    state.resolve = clamp(state.resolve + 1, 0, state.maxResolve);
+    dealDamage(damage, "你用仍被承认的自我发起攻击");
+  }
+
+  function defend() {
+    if (state.mode !== "combat" || !state.enemy) return;
+    state.guard = 0.6;
+    state.resolve = clamp(state.resolve + 2, 0, state.maxResolve);
+    addLog("你稳住自我，准备承受下一次攻击。");
+    enemyTurn();
+  }
+
+  function useMemory(memoryId) {
+    if (state.mode !== "combat" || !state.enemy) return;
+    const memory = memoryOf(memoryId);
+    const cost = Math.max(0, memory.cost - state.nextMemoryDiscount);
+    if (state.resolve < cost) return;
+    state.resolve -= cost;
+    state.nextMemoryDiscount = 0;
+
+    switch (memoryId) {
+      case "father_bicycle":
+        state.guard = Math.max(state.guard, 4 / 10);
+        dealDamage(8, `《${memory.title}》让你在失去支撑后继续前进`);
+        break;
+      case "sister_umbrella": {
+        const bonus = state.hp < state.maxHp / 2 ? 5 : 0;
+        state.hp = clamp(state.hp + 7, 0, state.maxHp);
+        if (bonus) dealDamage(bonus, "你回头看见雨中的红伞"); else { addLog("红伞遮住了部分伤口。恢复 7 生命。"); enemyTurn(); }
+        break;
+      }
+      case "convenience_light":
+        state.hp = clamp(state.hp + 4, 0, state.maxHp);
+        state.identity = clamp(state.identity + 4, 0, 100);
+        addLog("一分钟普通生活让你恢复 4 生命与 4 身份完整度。");
+        enemyTurn();
+        break;
+      case "graduation_applause":
+        state.identity = clamp(state.identity - 3, 0, 100);
+        dealDamage(14, "礼堂的掌声压过了敌人的声音");
+        break;
+      case "hospital_door":
+        state.enemy.weakened = Math.max(state.enemy.weakened || 0, 5);
+        dealDamage(6, "你终于推开那扇门");
+        break;
+      case "rain_promise":
+        state.hp = clamp(state.hp + 4, 0, state.maxHp);
+        dealDamage(9, "你沿着承诺返回");
+        break;
+      case "medal_box":
+        state.attackBuffCharges = 2;
+        dealDamage(5, "你把旧胜利暂时佩戴在胸前");
+        break;
+      case "nonexistent_sister":
+        state.identity = clamp(state.identity - 8, 0, 100);
+        dealDamage(20, "你删除了一个事实，也删除了自己的一部分");
+        break;
+      case "mother_sheets":
+        state.hp = clamp(state.hp + 3, 0, state.maxHp);
+        state.enemy.weakened = 0;
+        addLog("熟悉的气味让你恢复 3 生命，并驱散混乱。");
+        enemyTurn();
+        break;
+      case "rescue_rope": {
+        const bonus = state.enemy.hp / state.enemy.maxHp < 0.4 ? 5 : 0;
+        dealDamage(11 + bonus, "你再一次抓紧救援绳");
+        break;
+      }
+      case "recorder_voice":
+        state.resolve = clamp(state.resolve + 3, 0, state.maxResolve);
+        state.nextMemoryDiscount = 1;
+        addLog("录音重复播放。获得 3 意志，下一次记忆技能消耗 -1。");
+        enemyTurn();
+        break;
+      default:
+        enemyTurn();
+    }
+  }
+
+  function dealDamage(amount, source) {
+    if (!state.enemy) return;
+    state.enemy.hp = Math.max(0, state.enemy.hp - amount);
+    addLog(`${source}，造成 ${amount} 伤害。`);
+    if (state.enemy.hp <= 0) {
+      winCombat();
+    } else {
+      if (state.enemy.boss && !state.enemy.phase2 && state.enemy.hp <= state.enemy.maxHp / 2) {
+        state.enemy.phase2 = true;
+        state.enemy.min += 2;
+        state.enemy.max += 3;
+        state.identity = clamp(state.identity - 4, 0, 100);
+        addLog("守门人撕下你的脸。身份完整度 -4，它的攻击变得更强。");
+      }
+      enemyTurn();
+    }
+  }
+
+  function enemyTurn() {
+    if (!state.enemy || state.mode !== "combat") return;
+    let damage = rand(state.enemy.min, state.enemy.max);
+    if (state.enemy.weakened) {
+      damage = Math.max(0, damage - state.enemy.weakened);
+      state.enemy.weakened = 0;
+    }
+    if (state.guard > 0) {
+      if (state.guard < 1) damage = Math.ceil(damage * (1 - state.guard));
+      else damage = Math.max(0, damage - Math.round(state.guard * 10));
+      state.guard = 0;
+    }
+    state.hp = Math.max(0, state.hp - damage);
+    addLog(`${state.enemy.name} 造成 ${damage} 伤害。`);
+
+    if (state.enemy.name === "空白人" && state.turn % 3 === 0) {
+      state.identity = clamp(state.identity - 2, 0, 100);
+      addLog("空白人窃取了 2 点身份完整度。 ");
+    }
+    if (state.enemy.echoMemoryId && state.turn % 3 === 0) {
+      state.identity = clamp(state.identity - 1, 0, 100);
+      addLog("回声提醒你：遗忘并不等于消失。身份完整度 -1。");
+    }
+    state.turn += 1;
+    checkDeath();
+    save(); render();
+  }
+
+  function winCombat() {
+    const defeated = state.enemy;
+    const rewardFragments = defeated.boss ? 0 : (defeated.echoMemoryId ? 3 : 2);
+    state.fragments += rewardFragments;
+    if (defeated.echoMemoryId) {
+      state.identity = clamp(state.identity + 3, 0, 100);
+      state.axes.accept = clamp(state.axes.accept - 6, -50, 50);
+    }
+    addLog(`你击败了 ${defeated.name}${rewardFragments ? `，获得 ${rewardFragments} 枚碎片` : ""}。`);
+    state.enemy = null;
+
+    if (defeated.boss) {
+      finishGame();
+    } else {
+      showCombatReward();
+    }
+  }
+
+  function showCombatReward() {
+    state.mode = "reward";
+    setScene("event", "战斗余波", "从碎片中保留一段记忆", "你可以将一段碎片解释成自己的过去；也可以拒绝它们，保持目前的人格结构。");
+    const available = Object.keys(memories).filter((id) => !state.memoryIds.includes(id) && !state.forgottenIds.includes(id));
+    const picks = shuffle(available).slice(0, 2);
+    const grid = document.createElement("div");
+    grid.className = "reward-grid";
+    picks.forEach((id) => {
+      const m = memoryOf(id);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "reward-card";
+      button.innerHTML = `<strong>${m.title}</strong><small>${m.type} · ${m.skillText}</small>`;
+      button.addEventListener("click", () => {
+        gainMemory(id);
+        setScene("transition", "记忆已收纳", `《${m.title}》成为你的一部分`, "它究竟属于你，还是只是塔提供的合适解释，目前并不重要。");
+        addChoice("继续向上", "进入下一层。", nextFloor);
+        save(); render();
+      });
+      grid.appendChild(button);
+    });
+    const reject = document.createElement("button");
+    reject.type = "button";
+    reject.className = "reward-card";
+    reject.innerHTML = `<strong>拒绝所有碎片</strong><small>身份完整度 +3，不增加新记忆。</small>`;
+    reject.addEventListener("click", () => {
+      state.identity = clamp(state.identity + 3, 0, 100);
+      addLog("你拒绝让新的叙述进入自己。身份完整度 +3。");
+      setScene("transition", "拒绝构筑", "你保持了现有版本", "塔安静地收走了那些可能属于你的过去。");
+      addChoice("继续向上", "进入下一层。", nextFloor);
+      save(); render();
+    });
+    grid.appendChild(reject);
+    ui.choiceArea.appendChild(grid);
+    render();
+  }
+
+  function beginForgetRitual() {
+    setScene("ritual", `第 ${state.floor} 层 · 遗忘仪式`, "减轻灵魂的重量", "升降井拒绝承载完整的你。选择一段记忆永久舍弃：你会获得力量，而它将在未来楼层以回声怪物的形态返回。");
+    if (state.memoryIds.length <= 1) {
+      addChoice("用身份代替记忆", "失去 12 身份完整度，获得 3 碎片。", () => {
+        state.identity = clamp(state.identity - 12, 0, 100);
+        state.fragments += 3;
+        afterForget("你没有更多记忆可交出，于是塔取走了一部分名字。");
+      });
+      return;
+    }
+    state.memoryIds.forEach((id) => {
+      const memory = memoryOf(id);
+      addChoice(`遗忘《${memory.title}》`, `${memory.type} · 获得 ${memory.cost + 1} 碎片；生成“${memory.echo}”。`, () => forgetMemory(id));
+    });
+  }
+
+  function forgetMemory(memoryId) {
+    const memory = memoryOf(memoryId);
+    state.memoryIds = state.memoryIds.filter((id) => id !== memoryId);
+    state.forgottenIds.push(memoryId);
+    state.echoQueue.push(memoryId);
+    state.fragments += memory.cost + 1;
+    state.identity = clamp(state.identity - (memory.type === "日常" ? 7 : 4), 0, 100);
+    state.axes.attach = clamp(state.axes.attach + 10, -50, 50);
+    if (memory.type === "虚假") state.axes.truth = clamp(state.axes.truth - 8, -50, 50);
+    addLog(`你遗忘了《${memory.title}》。${memory.echo} 已在塔下苏醒。`);
+    afterForget(`这段记忆从你的技能栏消失，但它并没有离开高塔。你获得 ${memory.cost + 1} 枚碎片。`);
+  }
+
+  function afterForget(text) {
+    setScene("transition", "仪式完成", "升降井重新开始运转", text);
+    addChoice("继续向上", "你会在未来某层遇见被舍弃的东西。", nextFloor);
+    save(); render();
+  }
+
+  function finishGame() {
+    state.mode = "victory";
+    state.enemy = null;
+    ui.sceneArt.className = "scene-art victory";
+    const forgotten = state.forgottenIds.length;
+    let title, text, ending;
+    if (state.identity >= 62 && state.axes.accept <= 5) {
+      title = "完整者：带着裂缝出生";
+      text = "你没有恢复全部记忆，也没有把某个版本宣布为唯一真相。出生室打开时，你仍知道自己失去过什么。疼痛没有消失，但它不再替你决定下一次人生。";
+      ending = "接纳结局";
+    } else if (state.identity < 35 || forgotten >= 4) {
+      title = "无瑕者：一个没有伤口的人";
+      text = "塔允许你继续出生。新的你没有噩梦，没有旧名字，也不会在雨声里停下脚步。门外有人看见你时哭了，而你礼貌地点了点头。";
+      ending = "遗忘结局";
+    } else if (state.axes.truth > 24) {
+      title = "替代人格：相信就足够真实";
+      text = "你选择了一个足够完整、足够温柔的版本。它未必发生过，但它能让你继续活下去。被遗忘的你留在塔里，看着这个故事使用自己的名字离开。";
+      ending = "虚构结局";
+    } else {
+      title = "负重者：成为下一位引路人";
+      text = "你拒绝让出生室替你裁定哪些部分值得保留。你转身走回楼梯，开始替后来者记录姓名。很久以后，他们将你称为零号。";
+      ending = "塔主结局";
+    }
+    ui.sceneTag.textContent = ending;
+    ui.sceneTitle.textContent = title;
+    ui.sceneText.textContent = text;
+    ui.choiceArea.innerHTML = "";
+    addChoice("查看本轮人格档案", "打开记忆构筑面板。", openMemories);
+    addChoice("重新攀登", "用另一种死亡解释开始。", () => { localStorage.removeItem(SAVE_KEY); state = createBlankState(); ui.startDialog.showModal(); render(); });
+    addLog(`抵达原型终点：${ending}。`);
+    save(); render();
+  }
+
+  function checkDeath() {
+    if (state.hp > 0 && state.identity > 0) return;
+    state.mode = "gameover";
+    state.enemy = null;
+    ui.sceneArt.className = "scene-art combat";
+    ui.sceneTag.textContent = state.hp <= 0 ? "灵魂崩解" : "身份归零";
+    ui.sceneTitle.textContent = state.hp <= 0 ? "你无法继续维持形体" : "你忘记了是谁在攀登";
+    ui.sceneText.textContent = state.hp <= 0 ? "死亡之后仍然存在第二次失败。塔把你留下的一句话刻进下一轮攀登。" : "身体仍站在楼梯上，但已经没有任何记忆愿意称它为“我”。";
+    ui.choiceArea.innerHTML = "";
+    addChoice("重新开始", "选择新的死亡残响。", () => { localStorage.removeItem(SAVE_KEY); state = createBlankState(); ui.startDialog.showModal(); render(); });
+    addLog("本次攀登结束。");
+    save(); render();
+  }
+
+  function addChoice(label, sub, handler) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "choice-btn";
+    button.innerHTML = `<strong>${label}</strong><small>${sub}</small>`;
+    button.addEventListener("click", handler, { once: true });
+    ui.choiceArea.appendChild(button);
+  }
+
+  function addLog(message) {
+    const prefix = state.floor ? `F${String(state.floor).padStart(2, "0")}` : "--";
+    state.log.unshift({ prefix, message });
+    state.log = state.log.slice(0, 40);
+    renderLog();
+  }
+
+  function render() {
+    ui.floorValue.textContent = state.floor;
+    ui.floatingFloor.textContent = String(state.floor).padStart(2, "0");
+    ui.floorProgress.style.width = `${(state.floor / maxFloor) * 100}%`;
+    ui.hpValue.textContent = state.started ? `${state.hp} / ${state.maxHp}` : "--";
+    ui.hpProgress.style.width = state.maxHp ? `${(state.hp / state.maxHp) * 100}%` : "0%";
+    ui.resolveValue.textContent = state.started ? `${state.resolve} / ${state.maxResolve}` : "--";
+    ui.resolveProgress.style.width = `${(state.resolve / state.maxResolve) * 100}%`;
+    ui.identityValue.textContent = state.started ? `${state.identity} / 100` : "--";
+    ui.identityProgress.style.width = `${state.identity}%`;
+    ui.fragmentValue.textContent = state.fragments;
+    ui.echoValue.textContent = state.echoQueue.length;
+    ui.archetypeLabel.textContent = state.archetype ? archetypes[state.archetype].name : "未定义";
+    ui.acceptAxis.style.left = `${state.axes.accept + 50}%`;
+    ui.attachAxis.style.left = `${state.axes.attach + 50}%`;
+    ui.truthAxis.style.left = `${state.axes.truth + 50}%`;
+
+    const inCombat = state.mode === "combat" && !!state.enemy;
+    ui.enemyPanel.classList.toggle("hidden", !inCombat);
+    ui.combatBar.classList.toggle("hidden", !inCombat);
+    if (inCombat) {
+      ui.enemyName.textContent = state.enemy.name;
+      ui.enemyHpText.textContent = `${state.enemy.hp} / ${state.enemy.maxHp}`;
+      ui.enemyHpBar.style.width = `${(state.enemy.hp / state.enemy.maxHp) * 100}%`;
+      ui.enemyTrait.textContent = state.enemy.trait;
+      ui.enemyIntent.textContent = `意图：造成 ${Math.max(0, state.enemy.min - (state.enemy.weakened || 0))}–${Math.max(0, state.enemy.max - (state.enemy.weakened || 0))} 伤害`;
+    }
+    renderMemorySkills();
+    renderLog();
+    renderMemoryDialog();
+  }
+
+  function renderMemorySkills() {
+    ui.memorySkillButtons.innerHTML = "";
+    state.memoryIds.forEach((id) => {
+      const memory = memoryOf(id);
+      const cost = Math.max(0, memory.cost - state.nextMemoryDiscount);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "action-btn memory-skill";
+      button.disabled = state.resolve < cost;
+      button.innerHTML = `<span>${memory.skill}<em class="cost">${cost} 意志</em></span><small>${memory.skillText}</small>`;
+      button.addEventListener("click", () => useMemory(id));
+      ui.memorySkillButtons.appendChild(button);
+    });
+  }
+
+  function renderMemoryDialog() {
+    ui.memoryGrid.innerHTML = "";
+    if (!state.memoryIds.length) ui.memoryGrid.innerHTML = `<p class="empty-state">目前没有仍被你承认的记忆。</p>`;
+    state.memoryIds.forEach((id) => {
+      const memory = memoryOf(id);
+      const article = document.createElement("article");
+      article.className = "memory-card";
+      article.dataset.type = memory.type;
+      article.innerHTML = `<header><div><h3>${memory.title}</h3><span class="type">${memory.type}记忆</span></div><strong>${memory.cost} 意志</strong></header><p>${memory.description}</p><p class="skill-line"><strong>${memory.skill}：</strong>${memory.skillText}</p><div class="memory-footer"><span>遗忘后生成</span><span>${memory.echo}</span></div>`;
+      ui.memoryGrid.appendChild(article);
+    });
+    ui.forgottenList.innerHTML = "";
+    if (!state.forgottenIds.length) ui.forgottenList.innerHTML = `<span class="empty-state">你尚未主动舍弃任何过去。</span>`;
+    state.forgottenIds.forEach((id) => {
+      const chip = document.createElement("span");
+      chip.className = "forgotten-chip";
+      chip.textContent = memoryOf(id).title;
+      ui.forgottenList.appendChild(chip);
+    });
+  }
+
+  function openMemories() {
+    renderMemoryDialog();
+    $("memoryDialog").showModal();
+  }
+
+  function renderLog() {
+    ui.gameLog.innerHTML = state.log.map((entry) => `<li><time>${entry.prefix}</time>${entry.message}</li>`).join("");
+  }
+
+  function shuffle(array) {
+    const copy = [...array];
+    for (let i = copy.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  function save() {
+    if (!state.started) return;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (_) { /* no-op */ }
+  }
+
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && parsed.version === 1 ? parsed : null;
+    } catch (_) { return null; }
+  }
+
+  init();
+})();
+
+</script>
+</body>
+</html>

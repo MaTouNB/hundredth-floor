@@ -1,0 +1,27 @@
+.DS_Store
+*.log
+.vscode/
+.idea/
+node_modules/
+dist/
+.cache/
+content-audit.txt
+launch-env.txt
+launch.log
+run-trace.txt
+verify-full.log
+tests.log
+# Security & build hygiene
+.env
+.env.*
+!.env.example
+.DS_Store
+node_modules/
+dist/
+out/
+__pycache__/
+*.mp4
+*.mov
+*.db
+*.sqlite
+*.sqlite3
